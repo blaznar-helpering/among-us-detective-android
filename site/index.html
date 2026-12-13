@@ -7,8 +7,9 @@
 <p class="muted">Record sightings, track events and keep guesses separate from confirmed evidence. No hidden game data or automated gameplay.</p>
 <div class="panel"><div class="eyebrow">ANDROID CONTROLS</div><p class="muted">Native permissions are requested by Android. The bubble stays visible over other apps only after you approve it.</p>
 <div class="grid"><button class="btn" onclick="nativeCall('requestOverlayPermission')">Allow bubble</button><button class="btn secondary" onclick="nativeCall('showBubble')">Show bubble</button><button class="btn secondary" onclick="nativeCall('hideBubble')">Hide bubble</button><button class="btn secondary" onclick="nativeCall('startScreenShare')">Start screen share</button></div><button class="btn secondary wide" onclick="nativeCall('stopScreenShare')">Stop screen share</button><div id="status" class="status" aria-live="polite">Ready. Start a round below.</div></div>
-<div class="panel"><div class="eyebrow">LIVE CASE / MANUAL EVIDENCE</div><h2>Record a sighting</h2>
-<label for="player">Player colour</label><select id="player"><option>Red</option><option>Blue</option><option>Green</option><option>Pink</option><option>Orange</option><option>Yellow</option><option>Black</option><option>White</option><option>Purple</option><option>Brown</option><option>Cyan</option><option>Lime</option><option>Maroon</option><option>Rose</option><option>Banana</option><option>Gray</option><option>Tan</option><option>Coral</option></select>
+<div class="panel" id="setupPanel"><div class="eyebrow">00 / MATCH SETUP</div><h2>Register the lobby</h2><p class="muted">At the start of each match, select every colour you see in the lobby. Only registered players will appear in the sighting form.</p><div id="rosterChoices" class="grid"></div><div id="rosterStatus" class="status">0 players selected</div><button class="btn wide" onclick="startMatch()">Start match with selected players</button><button class="btn secondary wide" onclick="clearRoster()">Clear selection</button></div>
+<div class="panel"><div class="eyebrow">LIVE CASE / MANUAL EVIDENCE</div><h2>Record a sighting</h2><p class="muted" id="matchPrompt">Register the lobby above before recording sightings.</p>
+<label for="player">Observed player</label><select id="player" disabled><option value="">Register players first</option></select>
 <label for="place">Room / location</label><select id="place"><option>The Skeld — Cafeteria</option><option>Electrical</option><option>MedBay</option><option>Security</option><option>Admin</option><option>Storage</option><option>Navigation</option><option>Weapons</option><option>Reactor</option><option>Upper Engine</option><option>Lower Engine</option><option>O2</option></select>
 <label for="seconds">Seconds since round start</label><input id="seconds" type="number" min="0" value="0">
 <label for="note">Extra note (optional)</label><textarea id="note" placeholder="What did you actually observe?"></textarea>
@@ -18,8 +19,30 @@
 <p class="foot">Screen sharing uses Android's own consent prompt. This prototype does not save or upload captured screen frames. Evidence entries stay in this page session and may be lost when the app reloads.</p>
 </main>
 <script>
+const PLAYER_COLOURS=['Red','Blue','Green','Pink','Orange','Yellow','Black','White','Purple','Brown','Cyan','Lime','Maroon','Rose','Banana','Gray','Tan','Coral'];
+let selectedPlayers=[];
+function renderRoster(){
+ const host=document.getElementById('rosterChoices');host.innerHTML='';
+ PLAYER_COLOURS.forEach(colour=>{
+  const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:9px;margin:0;padding:10px;background:#0b1622;border:1px solid #314456;border-radius:10px';
+  const cb=document.createElement('input');cb.type='checkbox';cb.value=colour;cb.checked=selectedPlayers.includes(colour);cb.style.cssText='width:18px;height:18px;accent-color:#65d8d5';
+  cb.addEventListener('change',()=>{if(cb.checked){if(selectedPlayers.length>=15){cb.checked=false;setRosterStatus('A lobby can have up to 15 players.');return;}selectedPlayers.push(colour);}else selectedPlayers=selectedPlayers.filter(x=>x!==colour);setRosterStatus(selectedPlayers.length+' players selected');});
+  const swatch=document.createElement('span');swatch.textContent='●';swatch.style.color=({Red:'#c51111',Blue:'#132ed1',Green:'#117f2d',Pink:'#ed54ba',Orange:'#ef7d0d',Yellow:'#f5f557',Black:'#3f474e',White:'#d6e0f0',Purple:'#6b2fbb',Brown:'#71491e',Cyan:'#38fedc',Lime:'#50ef39',Maroon:'#6b2f2b',Rose:'#f5a2c2',Banana:'#ffed6f',Gray:'#758593',Tan:'#918877',Coral:'#ec756f'})[colour];
+  const name=document.createElement('span');name.textContent=colour;label.append(cb,swatch,name);host.append(label);
+ });
+}
+function setRosterStatus(s){document.getElementById('rosterStatus').textContent=s}
+function startMatch(){
+ if(selectedPlayers.length<2){setRosterStatus('Select at least 2 players first.');return;}
+ const select=document.getElementById('player');select.innerHTML='';
+ selectedPlayers.forEach(colour=>{const option=document.createElement('option');option.value=colour;option.textContent=colour;select.append(option);});
+ select.disabled=false;document.getElementById('matchPrompt').textContent='Match roster: '+selectedPlayers.join(', ');
+ setRosterStatus('Match started · '+selectedPlayers.length+' players registered');setStatus('Lobby registered. Log sightings as you play.');
+}
+function clearRoster(){selectedPlayers=[];renderRoster();setRosterStatus('0 players selected');const select=document.getElementById('player');select.innerHTML='<option value="">Register players first</option>';select.disabled=true;document.getElementById('matchPrompt').textContent='Register the lobby above before recording sightings.';}
 function nativeCall(name){if(!window.DetectiveAndroid||typeof window.DetectiveAndroid[name]!=='function'){setStatus('Native Android controls are available in the installed APK.');return;}window.DetectiveAndroid[name]();}
 function setStatus(s){document.getElementById('status').textContent=s}
 window.nativeStatus=setStatus;
-function addEvidence(){const p=document.getElementById('player').value,loc=document.getElementById('place').value,t=document.getElementById('seconds').value||'0',note=document.getElementById('note').value.trim();const box=document.getElementById('evidence');if(box.querySelector('.muted'))box.innerHTML='';const row=document.createElement('div');row.className='entry';const strong=document.createElement('strong');strong.textContent=p+' — '+loc;const detail=document.createElement('div');detail.className='muted';detail.textContent='+'+t+' seconds'+(note?' · '+note:'');row.append(strong,detail);box.prepend(row);document.getElementById('note').value='';setStatus('Sightings added to this session.');}
+function addEvidence(){const p=document.getElementById('player').value;if(!p){setStatus('Register the lobby before recording a sighting.');return;}const loc=document.getElementById('place').value,t=document.getElementById('seconds').value||'0',note=document.getElementById('note').value.trim();const box=document.getElementById('evidence');if(box.querySelector('.muted'))box.innerHTML='';const row=document.createElement('div');row.className='entry';const strong=document.createElement('strong');strong.textContent=p+' — '+loc;const detail=document.createElement('div');detail.className='muted';detail.textContent='+'+t+' seconds'+(note?' · '+note:'');row.append(strong,detail);box.prepend(row);document.getElementById('note').value='';setStatus('Sightings added to this session.');}
+renderRoster();
 </script></body></html>
