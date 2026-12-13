@@ -13,8 +13,8 @@ android {
         applicationId 'com.amongusdetective.android'
         minSdk 26
         targetSdk 35
-        versionCode (project.findProperty("versionCode") ?: "1").toString().toInteger()
-        versionName (project.findProperty("versionName") ?: "1.0").toString()
+        versionCode providers.gradleProperty("buildVersionCode").getOrElse("1").toInteger()
+        versionName providers.gradleProperty("buildVersionName").getOrElse("1.0")
     }
 
     if (hasReleaseSigning) {
