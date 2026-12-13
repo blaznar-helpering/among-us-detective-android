@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient());
         webView.addJavascriptInterface(new AndroidBridge(), "DetectiveAndroid");
         setContentView(webView);
-        webView.loadUrl("https://blaznar-helpering.github.io/among-us-detective-android/");
+        webView.loadUrl("https://raw.githubusercontent.com/blaznar-helpering/among-us-detective-android/main/site/index.html");
     }
 
     private class AndroidBridge {
