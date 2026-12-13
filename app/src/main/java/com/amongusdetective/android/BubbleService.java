@@ -72,8 +72,8 @@ public class BubbleService extends Service {
     private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(12));d.setStroke(dp(1),stroke);return d;}
     private TextView text(String value,int size,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setPadding(dp(10),dp(8),dp(10),dp(8));return t;}
-    private Button button(String value,Runnable action){Button b=new Button(this);b.setText(value);b.setTextSize(13);b.setAllCaps(false);b.setOnClickListener(v->action.run());return b;}
-    private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(12),dp(10),dp(12),dp(10));l.setBackground(shape(0xF0122230,0xFF65D8D5));return l;}
+    private Button button(String value,Runnable action){Button b=new Button(this);b.setText(value);b.setTextSize(13);b.setAllCaps(false);b.setTextColor(0xFFEAF4FA);b.setPadding(dp(12),dp(9),dp(12),dp(9));b.setMinHeight(dp(44));b.setBackground(shape(0xFF1A3042,0xFF365064));b.setOnClickListener(v->action.run());return b;}
+    private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(14),dp(12),dp(14),dp(14));l.setBackground(shape(0xFF101E2C,0xFF294052));l.setElevation(dp(12));return l;}
     private void togglePanel(){if(panel!=null){removePanel();return;}showMenu();}
     private void attachPanel(View view,int width){
         ScrollView scroller=new ScrollView(this);
@@ -82,8 +82,11 @@ public class BubbleService extends Service {
         scroller.addView(view);
         panel=scroller;
         int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
-        int maxHeight=(int)(getResources().getDisplayMetrics().heightPixels*0.72f);
-        panelParams=new WindowManager.LayoutParams(dp(width),maxHeight,type,
+        int screenW=getResources().getDisplayMetrics().widthPixels;
+        int screenH=getResources().getDisplayMetrics().heightPixels;
+        int panelWidth=Math.min(dp(width),Math.max(dp(240),screenW-dp(24)));
+        int maxHeight=Math.min((int)(screenH*0.66f),screenH-dp(150));
+        panelParams=new WindowManager.LayoutParams(panelWidth,maxHeight,type,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT);
         panelParams.gravity=Gravity.TOP|Gravity.END;panelParams.x=dp(8);panelParams.y=dp(48);
@@ -92,16 +95,22 @@ public class BubbleService extends Service {
     private void removePanel(){if(panel!=null){try{manager.removeView(panel);}catch(Exception ignored){}panel=null;}}
     private void showMenu(){
         LinearLayout box=column();
-        TextView title=text("🔎  DETECTIVE HUD",17,0xFF65D8D5);box.addView(title);
-        box.addView(button("✕  CLOSE MENU",this::removePanel));
-        box.addView(button("⛔  STOP OVERLAY COMPLETELY",this::stopSelf));
-        box.addView(text("Quick tools · game stays open",11,0xFFB8CAD6));
-        box.addView(button("👥  Registered players",()->showPlayers()));
-        box.addView(button("📍  Record a sighting",()->showSightingForm()));
-        box.addView(button("🚨  Report an event",()->showEventForm()));
-        box.addView(button("🗂  Evidence log status",()->showEvidenceStatus()));
-        
-        attachPanel(box,270);
+        TextView eyebrow=text("FAIR-PLAY FIELD INVESTIGATION UNIT",10,0xFF65D8D5);
+        eyebrow.setLetterSpacing(0.08f);box.addView(eyebrow);
+        TextView title=text("AMONG US\nDETECTIVE.",22,0xFFEDF4FA);
+        title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);
+        title.setPadding(dp(8),dp(5),dp(8),dp(4));box.addView(title);
+        TextView subtitle=text("QUICK INVESTIGATION HUD",10,0xFF9FB1C0);box.addView(subtitle);
+        box.addView(button("✕   CLOSE MENU",this::removePanel));
+        Button stop=button("STOP OVERLAY COMPLETELY",this::stopSelf);
+        stop.setTextColor(0xFFFFE3E5);stop.setBackground(shape(0xFF4B2730,0xFFB65B67));box.addView(stop);
+        TextView tools=text("QUICK TOOLS",10,0xFF65D8D5);tools.setPadding(dp(8),dp(12),dp(8),dp(4));box.addView(tools);
+        box.addView(button("👥   Registered players",()->showPlayers()));
+        box.addView(button("📍   Record a sighting",()->showSightingForm()));
+        box.addView(button("🚨   Report an event",()->showEventForm()));
+        box.addView(button("🗂   Evidence log status",()->showEvidenceStatus()));
+        TextView foot=text("Case notes sync to the main app when it is open.",10,0xFF9FB1C0);box.addView(foot);
+        attachPanel(box,320);
     }
     private void showPlayers(){
         JSONArray roster=getPrefs().optJSONArray("roster");
