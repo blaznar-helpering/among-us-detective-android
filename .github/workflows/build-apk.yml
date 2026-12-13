@@ -11,6 +11,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate web app JavaScript and required features
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("site/index.html").read_text()
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert scripts, "No application script found"
+          Path("/tmp/site-app.js").write_text(scripts[-1])
+          for feature in ["function startMatch", "function addSighting", "function renderDossier", "function renderReplay", "function unlockClues", "function nativeSync"]:
+              assert feature in html, f"Missing feature: {feature}"
+          print("Web app feature checks passed")
+          PY
+          node --check /tmp/site-app.js
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
