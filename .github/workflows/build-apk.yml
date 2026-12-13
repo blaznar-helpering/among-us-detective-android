@@ -1,4 +1,4 @@
-name: Build Android APK and publish latest download
+name: Build Android APK and publish signed update
 on:
   workflow_dispatch:
   push:
@@ -9,6 +9,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - name: Validate web app JavaScript and required features
@@ -31,21 +36,50 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
-      - name: Upload APK artifact
+      - name: Build debug APK for testing
+        run: gradle --no-daemon -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }} assembleDebug
+      - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: among-us-detective-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish latest APK download
-        if: github.ref == 'refs/heads/main'
+      - name: Check signing secrets
+        id: signing
+        shell: bash
+        run: |
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Signed release skipped. Add all four Android signing secrets in repository settings."
+          fi
+      - name: Restore permanent signing key
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/release-key.jks
+          test -s app/release-key.jks
+      - name: Build permanently signed release APK
+        if: steps.signing.outputs.ready == 'true'
+        run: gradle --no-daemon -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }} assembleRelease
+      - name: Upload signed release artifact
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: among-us-detective-signed-release
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+      - name: Publish latest signed APK
+        if: steps.signing.outputs.ready == 'true' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
           name: Latest Android APK
-          body: Automatically built latest debug APK. Install at your own discretion.
+          body: |
+            Automatically built permanently signed APK.
+            versionCode: ${{ github.run_number }}
+            Install over an existing signed build with the same signing key.
           prerelease: true
           make_latest: false
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: app/build/outputs/apk/release/app-release.apk
