@@ -2,9 +2,9 @@
 
 A fair-play companion for recording and reviewing visible Among Us gameplay. It never reads private game memory, reveals hidden roles, or automates gameplay.
 
-[![Download latest APK](https://img.shields.io/badge/Download-Android%20APK-65d8d5?style=for-the-badge&logo=android&logoColor=07141b)](https://github.com/blaznar-helpering/among-us-detective-android/releases/download/latest-apk/app-debug.apk)
+[![Download latest APK](https://img.shields.io/badge/Download-Android%20APK-65d8d5?style=for-the-badge&logo=android&logoColor=07141b)](https://github.com/blaznar-helpering/among-us-detective-android/releases/download/latest-apk/app-release.apk)
 
-**[⬇️ DOWNLOAD LATEST ANDROID APK](https://github.com/blaznar-helpering/among-us-detective-android/releases/download/latest-apk/app-debug.apk)** · [Open PC/browser version](https://cdn.jsdelivr.net/gh/blaznar-helpering/among-us-detective-android@main/site/index.html) · [Build history](../../actions)
+**[⬇️ DOWNLOAD LATEST ANDROID APK](https://github.com/blaznar-helpering/among-us-detective-android/releases/download/latest-apk/app-release.apk)** · [Open PC/browser version](https://cdn.jsdelivr.net/gh/blaznar-helpering/among-us-detective-android@main/site/index.html) · [Build history](../../actions)
 
 ## Included features
 
@@ -28,6 +28,20 @@ A fair-play companion for recording and reviewing visible Among Us gameplay. It 
 - The room board is a selectable room index, not a pixel-accurate map.
 - Mystery clues are evidence summaries, not a deduction engine or proof of a player's role.
 
+## Permanent APK signing (one-time setup)
+
+Signed releases are published only after the four GitHub Actions repository secrets below are configured. **Never commit the keystore or paste its passwords into chat.**
+
+1. On a trusted computer, create one upload/signing keystore with Android Studio's signing tools or `keytool`. Keep a secure offline backup; losing it prevents future APK updates.
+2. Base64-encode the keystore file and add these repository secrets under **Settings → Secrets and variables → Actions → New repository secret**:
+   - `ANDROID_KEYSTORE_BASE64` — base64 text of the keystore file.
+   - `ANDROID_KEY_ALIAS` — alias chosen when creating it.
+   - `ANDROID_KEYSTORE_PASSWORD` — keystore password.
+   - `ANDROID_KEY_PASSWORD` — key password.
+3. Re-run the **Build Android APK and publish signed update** workflow. It publishes the signed `app-release.apk` only when all four secrets are present. Debug builds remain test artifacts and are not published as updates.
+
+**Important migration note:** an APK already installed from the old debug workflow may have a different signing certificate. Android will not update it in place with the new permanent key. Export your case backup first; the first signed release may require uninstalling the old app and installing the signed release. Uninstalling removes local app data, so verify your backup before doing this.
+
 ## Install Android
 
 1. Download the APK above.
@@ -39,7 +53,7 @@ A fair-play companion for recording and reviewing visible Among Us gameplay. It 
 
 ## Build and automated checks
 
-Every push to main runs web-app JavaScript syntax/feature checks and builds a debug APK with JDK 17. The APK is uploaded as a workflow artifact and the latest download release is updated.
+Every push to main runs web-app JavaScript syntax/feature checks and builds a debug APK with JDK 17. Once signing secrets are configured, the workflow also builds and publishes a permanently signed release APK.
 
 You can test the browser version on a PC without installing the APK. Browser data is local to that browser profile.
 
