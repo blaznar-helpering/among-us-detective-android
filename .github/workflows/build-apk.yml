@@ -37,7 +37,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK for testing
-        run: gradle --no-daemon -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }} assembleDebug
+        run: gradle --no-daemon -PbuildVersionCode=${{ github.run_number }} -PbuildVersionName=1.0.${{ github.run_number }} assembleDebug
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -62,7 +62,7 @@ jobs:
           test -s app/release-key.jks
       - name: Build permanently signed release APK
         if: steps.signing.outputs.ready == 'true'
-        run: gradle --no-daemon -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }} assembleRelease
+        run: gradle --no-daemon -PbuildVersionCode=${{ github.run_number }} -PbuildVersionName=1.0.${{ github.run_number }} assembleRelease
       - name: Upload signed release artifact
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
