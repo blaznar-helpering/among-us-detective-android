@@ -1,9 +1,10 @@
 plugins { id 'com.android.application' }
 
 def releaseStoreFile = file("$rootDir/release-key.jks")
-def releaseAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
-def releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
-def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+def releaseAlias = System.getenv("ANDROID_KEY_ALIAS")
+def releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+def hasReleaseSigning = releaseStoreFile.exists() && releaseAlias && releaseStorePassword && releaseKeyPassword
 
 android {
     namespace 'com.amongusdetective.android'
@@ -16,12 +17,14 @@ android {
         versionName (project.findProperty("versionName") ?: "1.0").toString()
     }
 
-    signingConfigs {
-        release {
-            storeFile releaseStoreFile
-            storePassword releaseStorePassword
-            keyAlias releaseAlias
-            keyPassword releaseKeyPassword
+    if (hasReleaseSigning) {
+        signingConfigs {
+            release {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseAlias
+                keyPassword releaseKeyPassword
+            }
         }
     }
 
@@ -30,7 +33,9 @@ android {
             // Debug builds remain separate and are never published as app updates.
         }
         release {
-            signingConfig signingConfigs.release
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
         }
     }
