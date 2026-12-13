@@ -1,5 +1,10 @@
 plugins { id 'com.android.application' }
 
+def releaseStoreFile = file("$rootDir/release-key.jks")
+def releaseAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
+def releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+
 android {
     namespace 'com.amongusdetective.android'
     compileSdk 35
@@ -7,7 +12,26 @@ android {
         applicationId 'com.amongusdetective.android'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode (project.findProperty("versionCode") ?: "1").toString().toInteger()
+        versionName (project.findProperty("versionName") ?: "1.0").toString()
+    }
+
+    signingConfigs {
+        release {
+            storeFile releaseStoreFile
+            storePassword releaseStorePassword
+            keyAlias releaseAlias
+            keyPassword releaseKeyPassword
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Debug builds remain separate and are never published as app updates.
+        }
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
     }
 }
