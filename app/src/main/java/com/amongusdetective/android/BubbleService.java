@@ -44,6 +44,7 @@ public class BubbleService extends Service {
         GradientDrawable bg = new GradientDrawable(); bg.setColor(0xFF65D8D5);
         bg.setCornerRadius(1000); bg.setStroke(3, 0xFFFFFFFF);
         bubble.setBackground(bg); bubble.setElevation(14);
+        bubble.setOnLongClickListener(v -> { stopSelf(); return true; });
         int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
         bubbleParams = new WindowManager.LayoutParams(dp(58), dp(58), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -75,23 +76,31 @@ public class BubbleService extends Service {
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(12),dp(10),dp(12),dp(10));l.setBackground(shape(0xF0122230,0xFF65D8D5));return l;}
     private void togglePanel(){if(panel!=null){removePanel();return;}showMenu();}
     private void attachPanel(View view,int width){
-        panel=view;int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
-        panelParams=new WindowManager.LayoutParams(dp(width),WindowManager.LayoutParams.WRAP_CONTENT,type,
+        ScrollView scroller=new ScrollView(this);
+        scroller.setFillViewport(true);
+        scroller.setVerticalScrollBarEnabled(true);
+        scroller.addView(view);
+        panel=scroller;
+        int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
+        int maxHeight=(int)(getResources().getDisplayMetrics().heightPixels*0.72f);
+        panelParams=new WindowManager.LayoutParams(dp(width),maxHeight,type,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT);
-        panelParams.gravity=Gravity.TOP|Gravity.END;panelParams.x=dp(12);panelParams.y=dp(90);
+        panelParams.gravity=Gravity.TOP|Gravity.END;panelParams.x=dp(8);panelParams.y=dp(48);
         try{manager.addView(panel,panelParams);}catch(Exception e){panel=null;Toast.makeText(this,"Couldn't open detective menu.",Toast.LENGTH_SHORT).show();}
     }
     private void removePanel(){if(panel!=null){try{manager.removeView(panel);}catch(Exception ignored){}panel=null;}}
     private void showMenu(){
         LinearLayout box=column();
         TextView title=text("🔎  DETECTIVE HUD",17,0xFF65D8D5);box.addView(title);
+        box.addView(button("✕  CLOSE MENU",this::removePanel));
+        box.addView(button("⛔  STOP OVERLAY COMPLETELY",this::stopSelf));
         box.addView(text("Quick tools · game stays open",11,0xFFB8CAD6));
         box.addView(button("👥  Registered players",()->showPlayers()));
         box.addView(button("📍  Record a sighting",()->showSightingForm()));
         box.addView(button("🚨  Report an event",()->showEventForm()));
         box.addView(button("🗂  Evidence log status",()->showEvidenceStatus()));
-        box.addView(button("✕  Close menu",this::removePanel));
+        
         attachPanel(box,270);
     }
     private void showPlayers(){
