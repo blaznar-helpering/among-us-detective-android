@@ -11,8 +11,14 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Collections;
 
 public class MainActivity extends Activity {
+    private static final String LIVE_UI_URL = "https://cdn.jsdelivr.net/gh/blaznar-helpering/among-us-detective-android@main/site/index.html";
     private static final int REQUEST_OVERLAY = 10;
     private static final int REQUEST_CAPTURE = 11;
     private WebView webView;
@@ -26,10 +32,33 @@ public class MainActivity extends Activity {
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         webView.setWebChromeClient(new WebChromeClient());
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (LIVE_UI_URL.equals(request.getUrl().toString())) {
+                    try {
+                        HttpURLConnection connection = (HttpURLConnection) new URL(LIVE_UI_URL).openConnection();
+                        connection.setInstanceFollowRedirects(true);
+                        connection.setConnectTimeout(15000);
+                        connection.setReadTimeout(20000);
+                        connection.setRequestProperty("User-Agent", "AmongUsDetective-Android");
+                        connection.connect();
+                        return new WebResourceResponse("text/html", "UTF-8",
+                            connection.getResponseCode(), connection.getResponseMessage(),
+                            Collections.singletonMap("Access-Control-Allow-Origin", "*"),
+                            connection.getInputStream());
+                    } catch (Exception error) {
+                        String page = "<html><body style='background:#080e17;color:white;font-family:sans-serif;padding:24px'><h2>Couldn't load Among Us Detective</h2><p>Check your internet connection and reopen the app.</p></body></html>";
+                        return new WebResourceResponse("text/html", "UTF-8", 200, "OK",
+                            Collections.emptyMap(),
+                            new java.io.ByteArrayInputStream(page.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+        });
         webView.addJavascriptInterface(new AndroidBridge(), "DetectiveAndroid");
         setContentView(webView);
-        webView.loadUrl("https://cdn.jsdelivr.net/gh/blaznar-helpering/among-us-detective-android@main/site/index.html");
+        webView.loadUrl(LIVE_UI_URL);
     }
 
     private class AndroidBridge {
