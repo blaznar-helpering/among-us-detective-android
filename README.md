@@ -9,7 +9,7 @@ A fair-play helper for manually recording Among Us sightings. It does not automa
 ## Hybrid app design
 
 - The Android APK contains the native permission and service layer (floating bubble and Android MediaProjection consent).
-- The app interface is loaded directly from the repository raw file `site/index.html` over HTTPS (no GitHub Pages setup required). Interface updates can be published from the repository without reinstalling the APK.
+- The app interface is loaded from the repository's `site/index.html` through jsDelivr's CDN, which serves it as HTML (no GitHub Pages setup required). Interface updates can be published from the repository without reinstalling the APK.
 - Native Android capabilities remain in the installed APK and require explicit user permission.
 - The current screen-sharing service only creates a display projection surface; it does not yet analyse, store, or upload frames.
 - Sighting entries are currently session-only in the live interface.
