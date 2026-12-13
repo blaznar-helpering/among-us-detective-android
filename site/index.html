@@ -71,7 +71,9 @@ const MAPS={
 'The Airship':['Main Hall','Kitchen','Engine Room','Viewing Deck','Brig','Vault','Cargo Bay','Records','Gap Room','Meeting Room','Electrical','Showers','Medical','Armory','Cockpit'],
 'The Fungle':['Jungle','Beach','Docks','Lookout','Mining Pit','Greenhouse','Kitchen','Cafeteria','Laboratory','Meeting Room','Storage']
 };
-let state=loadState();\nif(!state.playerNotes)state.playerNotes={};\nlet replayTimer=null,replayItems=[];
+let state=loadState();
+if(!state.playerNotes)state.playerNotes={};
+let replayTimer=null,replayItems=[];
 let chosen=state.active?.players?.slice()||[];
 let clockStart=0,clockTimer=null,videoUrl=null;
 function loadState(){try{return JSON.parse(localStorage.getItem('aud_case_v2'))||{matches:[],active:null,guesses:[],clues:[]}}catch(e){return{matches:[],active:null,guesses:[],clues:[]}}}
