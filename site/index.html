@@ -16,17 +16,22 @@
 <button class="btn wide" onclick="addEvidence()">Add to evidence log +</button>
 <div id="evidence"><p class="muted">No sightings recorded yet.</p></div>
 </div>
-<p class="foot">Screen sharing uses Android's own consent prompt. This prototype does not save or upload captured screen frames. Evidence entries stay in this page session and may be lost when the app reloads.</p>
+<p class="foot">Screen sharing uses Android's own consent prompt. This prototype does not save or upload captured screen frames. Match roster and sighting entries are saved locally on this device using browser storage. Clearing app data or uninstalling may erase them; they are not uploaded.</p>
 </main>
 <script>
 const PLAYER_COLOURS=['Red','Blue','Green','Pink','Orange','Yellow','Black','White','Purple','Brown','Cyan','Lime','Maroon','Rose','Banana','Gray','Tan','Coral'];
-let selectedPlayers=[];
+let selectedPlayers=JSON.parse(localStorage.getItem('aud_roster')||'[]');
+let evidenceEntries=JSON.parse(localStorage.getItem('aud_evidence')||'[]');
+let matchActive=localStorage.getItem('aud_match_active')==='true';
+function persistState(){localStorage.setItem('aud_roster',JSON.stringify(selectedPlayers));localStorage.setItem('aud_evidence',JSON.stringify(evidenceEntries));localStorage.setItem('aud_match_active',String(matchActive));}
+function renderEvidence(){const box=document.getElementById('evidence');box.innerHTML='';if(!evidenceEntries.length){box.innerHTML='<p class="muted">No sightings recorded yet.</p>';return;}evidenceEntries.slice().reverse().forEach(item=>{const row=document.createElement('div');row.className='entry';const strong=document.createElement('strong');strong.textContent=item.player+' — '+item.location;const detail=document.createElement('div');detail.className='muted';detail.textContent='+'+item.seconds+' seconds'+(item.note?' · '+item.note:'');row.append(strong,detail);box.append(row);});}
+function restoreMatch(){if(!matchActive||selectedPlayers.length<2)return;const select=document.getElementById('player');select.innerHTML='';selectedPlayers.forEach(colour=>{const option=document.createElement('option');option.value=colour;option.textContent=colour;select.append(option);});select.disabled=false;document.getElementById('matchPrompt').textContent='Restored match roster: '+selectedPlayers.join(', ');setRosterStatus('Saved match · '+selectedPlayers.length+' players registered');}
 function renderRoster(){
  const host=document.getElementById('rosterChoices');host.innerHTML='';
  PLAYER_COLOURS.forEach(colour=>{
   const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:9px;margin:0;padding:10px;background:#0b1622;border:1px solid #314456;border-radius:10px';
   const cb=document.createElement('input');cb.type='checkbox';cb.value=colour;cb.checked=selectedPlayers.includes(colour);cb.style.cssText='width:18px;height:18px;accent-color:#65d8d5';
-  cb.addEventListener('change',()=>{if(cb.checked){if(selectedPlayers.length>=15){cb.checked=false;setRosterStatus('A lobby can have up to 15 players.');return;}selectedPlayers.push(colour);}else selectedPlayers=selectedPlayers.filter(x=>x!==colour);setRosterStatus(selectedPlayers.length+' players selected');});
+  cb.addEventListener('change',()=>{if(cb.checked){if(selectedPlayers.length>=15){cb.checked=false;setRosterStatus('A lobby can have up to 15 players.');return;}selectedPlayers.push(colour);}else selectedPlayers=selectedPlayers.filter(x=>x!==colour);persistState();setRosterStatus(selectedPlayers.length+' players selected');});
   const swatch=document.createElement('span');swatch.textContent='●';swatch.style.color=({Red:'#c51111',Blue:'#132ed1',Green:'#117f2d',Pink:'#ed54ba',Orange:'#ef7d0d',Yellow:'#f5f557',Black:'#3f474e',White:'#d6e0f0',Purple:'#6b2fbb',Brown:'#71491e',Cyan:'#38fedc',Lime:'#50ef39',Maroon:'#6b2f2b',Rose:'#f5a2c2',Banana:'#ffed6f',Gray:'#758593',Tan:'#918877',Coral:'#ec756f'})[colour];
   const name=document.createElement('span');name.textContent=colour;label.append(cb,swatch,name);host.append(label);
  });
@@ -37,12 +42,12 @@ function startMatch(){
  const select=document.getElementById('player');select.innerHTML='';
  selectedPlayers.forEach(colour=>{const option=document.createElement('option');option.value=colour;option.textContent=colour;select.append(option);});
  select.disabled=false;document.getElementById('matchPrompt').textContent='Match roster: '+selectedPlayers.join(', ');
- setRosterStatus('Match started · '+selectedPlayers.length+' players registered');setStatus('Lobby registered. Log sightings as you play.');
+ matchActive=true;persistState();setRosterStatus('Match started · '+selectedPlayers.length+' players registered');setStatus('Lobby registered. Log sightings as you play.');
 }
-function clearRoster(){selectedPlayers=[];renderRoster();setRosterStatus('0 players selected');const select=document.getElementById('player');select.innerHTML='<option value="">Register players first</option>';select.disabled=true;document.getElementById('matchPrompt').textContent='Register the lobby above before recording sightings.';}
+function clearRoster(){selectedPlayers=[];matchActive=false;persistState();renderRoster();setRosterStatus('0 players selected');const select=document.getElementById('player');select.innerHTML='<option value="">Register players first</option>';select.disabled=true;document.getElementById('matchPrompt').textContent='Register the lobby above before recording sightings.';}
 function nativeCall(name){if(!window.DetectiveAndroid||typeof window.DetectiveAndroid[name]!=='function'){setStatus('Native Android controls are available in the installed APK.');return;}window.DetectiveAndroid[name]();}
 function setStatus(s){document.getElementById('status').textContent=s}
 window.nativeStatus=setStatus;
-function addEvidence(){const p=document.getElementById('player').value;if(!p){setStatus('Register the lobby before recording a sighting.');return;}const loc=document.getElementById('place').value,t=document.getElementById('seconds').value||'0',note=document.getElementById('note').value.trim();const box=document.getElementById('evidence');if(box.querySelector('.muted'))box.innerHTML='';const row=document.createElement('div');row.className='entry';const strong=document.createElement('strong');strong.textContent=p+' — '+loc;const detail=document.createElement('div');detail.className='muted';detail.textContent='+'+t+' seconds'+(note?' · '+note:'');row.append(strong,detail);box.prepend(row);document.getElementById('note').value='';setStatus('Sightings added to this session.');}
-renderRoster();
+function addEvidence(){const p=document.getElementById('player').value;if(!p){setStatus('Register the lobby before recording a sighting.');return;}const loc=document.getElementById('place').value,t=document.getElementById('seconds').value||'0',note=document.getElementById('note').value.trim();evidenceEntries.push({player:p,location:loc,seconds:t,note,createdAt:new Date().toISOString()});persistState();renderEvidence();document.getElementById('note').value='';setStatus('Sighting saved on this device.');}
+renderRoster();restoreMatch();renderEvidence();
 </script></body></html>
