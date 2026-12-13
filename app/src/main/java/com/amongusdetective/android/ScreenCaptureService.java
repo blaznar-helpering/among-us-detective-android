@@ -39,10 +39,10 @@ public class ScreenCaptureService extends Service {
             MediaProjectionManager manager = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
             projection = manager.getMediaProjection(resultCode, data);
             if (projection == null) { stopSelf(); return START_NOT_STICKY; }
+            projection.registerCallback(new MediaProjection.Callback() { @Override public void onStop() { stopSelf(); } }, null);
             android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
             reader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels, PixelFormat.RGBA_8888, 2);
             display = projection.createVirtualDisplay("Among Us Detective", metrics.widthPixels, metrics.heightPixels, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, null);
-            projection.registerCallback(new MediaProjection.Callback() { @Override public void onStop() { stopSelf(); } }, null);
         } catch (Exception e) { stopSelf(); }
         return START_NOT_STICKY;
     }
