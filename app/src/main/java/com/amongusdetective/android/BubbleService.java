@@ -30,6 +30,8 @@ public class BubbleService extends Service {
     private float downRawX, downRawY;
     private int startX, startY;
     private boolean moved;
+    private float panelDownRawX, panelDownRawY;
+    private int panelStartX, panelStartY;
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
@@ -76,11 +78,48 @@ public class BubbleService extends Service {
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(14),dp(12),dp(14),dp(14));l.setBackground(shape(0xFF101E2C,0xFF294052));l.setElevation(dp(12));return l;}
     private void togglePanel(){if(panel!=null){removePanel();return;}showMenu();}
     private void attachPanel(View view,int width){
+        LinearLayout frame=new LinearLayout(this);
+        frame.setOrientation(LinearLayout.VERTICAL);
+        frame.setBackground(shape(0xFF101E2C,0xFF294052));
+
+        // A dedicated drag strip keeps scrolling and form controls usable.
+        TextView dragHandle=text("⠿   DRAG HUD TO MOVE",11,0xFF65D8D5);
+        dragHandle.setGravity(Gravity.CENTER);
+        dragHandle.setPadding(dp(12),dp(10),dp(12),dp(10));
+        dragHandle.setBackground(shape(0xFF172B3B,0xFF365064));
+        dragHandle.setContentDescription("Drag to move the detective HUD");
+        dragHandle.setOnTouchListener((v,event)->{
+            switch(event.getAction()){
+                case MotionEvent.ACTION_DOWN:
+                    panelDownRawX=event.getRawX();panelDownRawY=event.getRawY();
+                    panelStartX=panelParams.x;panelStartY=panelParams.y;
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    int dx=(int)(event.getRawX()-panelDownRawX);
+                    int dy=(int)(event.getRawY()-panelDownRawY);
+                    int screenW=getResources().getDisplayMetrics().widthPixels;
+                    int screenH=getResources().getDisplayMetrics().heightPixels;
+                    int maxX=Math.max(0,screenW-panelParams.width);
+                    int maxY=Math.max(dp(8),screenH-panelParams.height-dp(120));
+                    panelParams.x=Math.max(0,Math.min(maxX,panelStartX+dx));
+                    panelParams.y=Math.max(dp(8),Math.min(maxY,panelStartY+dy));
+                    try{manager.updateViewLayout(panel,panelParams);}catch(Exception ignored){}
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    return true;
+            }
+            return true;
+        });
+        frame.addView(dragHandle,new LinearLayout.LayoutParams(-1,-2));
+
         ScrollView scroller=new ScrollView(this);
         scroller.setFillViewport(true);
         scroller.setVerticalScrollBarEnabled(true);
         scroller.addView(view);
-        panel=scroller;
+        frame.addView(scroller,new LinearLayout.LayoutParams(-1,0,1f));
+        panel=frame;
+
         int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
         int screenW=getResources().getDisplayMetrics().widthPixels;
         int screenH=getResources().getDisplayMetrics().heightPixels;
@@ -89,7 +128,8 @@ public class BubbleService extends Service {
         panelParams=new WindowManager.LayoutParams(panelWidth,maxHeight,type,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT);
-        panelParams.gravity=Gravity.TOP|Gravity.END;panelParams.x=dp(8);panelParams.y=dp(48);
+        // TOP|START makes drag coordinates predictable; the bottom is kept clear for system navigation.
+        panelParams.gravity=Gravity.TOP|Gravity.START;panelParams.x=dp(12);panelParams.y=dp(48);
         try{manager.addView(panel,panelParams);}catch(Exception e){panel=null;Toast.makeText(this,"Couldn't open detective menu.",Toast.LENGTH_SHORT).show();}
     }
     private void removePanel(){if(panel!=null){try{manager.removeView(panel);}catch(Exception ignored){}panel=null;}}
