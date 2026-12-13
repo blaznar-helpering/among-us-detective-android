@@ -93,6 +93,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopScreenShare() {
             runOnUiThread(() -> { stopService(new Intent(MainActivity.this, ScreenCaptureService.class)); notifyPage("Screen sharing stopped."); });
         }
+        @JavascriptInterface public void setRoster(String rosterJson) {
+            try {
+                org.json.JSONArray roster = new org.json.JSONArray(rosterJson);
+                org.json.JSONObject state = new org.json.JSONObject();
+                state.put("roster", roster);
+                getSharedPreferences("detective_overlay", MODE_PRIVATE).edit().putString("state", state.toString()).apply();
+            } catch (Exception ignored) {}
+        }
+        @JavascriptInterface public String consumeQuickEntries() {
+            android.content.SharedPreferences prefs = getSharedPreferences("detective_overlay", MODE_PRIVATE);
+            String entries = prefs.getString("quick_entries", "[]");
+            prefs.edit().putString("quick_entries", "[]").apply();
+            return entries;
+        }
     }
 
     private void notifyPage(String message) {
