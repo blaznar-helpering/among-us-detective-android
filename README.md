@@ -1,21 +1,37 @@
 # Among Us Detective — Android companion
 
-A fair-play Android helper for manually recording Among Us sightings. It does not automate gameplay, inspect hidden game data, or read other apps' content.
+A fair-play helper for manually recording Among Us sightings. It does not automate gameplay, inspect hidden game data, or read another app's private data.
 
-## Features
-- Android's explicit **Display over other apps** permission for a floating detective bubble.
-- Android's official MediaProjection consent prompt for optional screen sharing.
-- Persistent Android notification while screen sharing is active; stop from the app at any time.
-- No frame recording, processing, or upload is implemented in this starter build.
+[![Download latest APK](https://img.shields.io/badge/Download-Android%20APK-65d8d5?style=for-the-badge&logo=android&logoColor=07141b)](https://github.com/blaznar-helpering/among-us-detective-android/releases/download/latest-apk/app-debug.apk)
 
-## Build an APK
-Every push to `main` runs **Build Android APK**. You can also run it manually from the Actions tab. Download `app-debug.apk` from the workflow run's Artifacts section.
+**[⬇️ DOWNLOAD LATEST APK](https://github.com/blaznar-helpering/among-us-detective-android/releases/download/latest-apk/app-debug.apk)** · [View build history](../../actions)
 
-## Build locally
-Install JDK 17 and Android SDK platform/build-tools 35, then run:
+## Hybrid app design
+
+- The Android APK contains the native permission and service layer (floating bubble and Android MediaProjection consent).
+- The app interface is loaded from the GitHub Pages site in `site/index.html`. Interface updates can be published from the repository without reinstalling the APK.
+- Native Android capabilities remain in the installed APK and require explicit user permission.
+- The current screen-sharing service only creates a display projection surface; it does not yet analyse, store, or upload frames.
+- Sighting entries are currently session-only in the live interface.
+
+## Install
+
+1. Download the APK using the button above.
+2. Open the downloaded APK on Android and follow the installer prompts.
+3. Launch **Among Us Detective**.
+4. Allow the overlay permission, then show the bubble.
+5. Start screen sharing only when you want it; Android will show its own consent prompt.
+
+## Build
+
+Every push to `main` builds a debug APK and updates the latest APK release. The workflow artifact is also attached to each run in GitHub Actions.
+
+Install JDK 17 and Android SDK platform/build-tools 35 to build locally:
 
 ```bash
 gradle assembleDebug
 ```
 
-The first version is a minimal native scaffold. Test permissions and device behavior before relying on it. Android vendors may apply additional background and overlay restrictions.
+## Privacy
+
+No automatic gameplay control, hidden game-data access, or covert screen capture. Android permission prompts remain under the user's control.
