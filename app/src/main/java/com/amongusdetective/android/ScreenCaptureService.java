@@ -23,7 +23,7 @@ public class ScreenCaptureService extends Service {
  public static final String ACTION_VISUAL_DETECTIONS="com.amongusdetective.android.VISUAL_DETECTIONS", EXTRA_DETECTIONS="detections";
  private static final String CHANNEL="detective_capture";
  private MediaProjection projection; private VirtualDisplay display; private ImageReader reader;
- private HandlerThread scanThread; private Handler scanHandler; private long lastScan,lastDetection;
+ private HandlerThread scanThread; private Handler scanHandler; private long lastScan,lastDetection,lastObjectDetection;
  private AmongUsVisionDetector visionDetector;
  private TextRecognizer textRecognizer;
  private boolean ocrBusy=false;
@@ -49,7 +49,7 @@ public class ScreenCaptureService extends Service {
     Image image=null;try{long now=System.currentTimeMillis();image=source.acquireLatestImage();if(image==null)return;
      if(now-lastScan>=1500){lastScan=now;publishPaletteScan(image);}
      if(now-lastDetection>=1800){lastDetection=now;runVisibleLabelOCR(image);}
-     if(visionDetector!=null&&now-lastDetection>=1800){runObjectDetection(image);}
+     if(visionDetector!=null&&now-lastObjectDetection>=2500){lastObjectDetection=now;runObjectDetection(image);}
     }catch(Exception ignored){}finally{if(image!=null)image.close();}
    },scanHandler);
    display=projection.createVirtualDisplay("Among Us Detective",m.widthPixels,m.heightPixels,m.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,null);
