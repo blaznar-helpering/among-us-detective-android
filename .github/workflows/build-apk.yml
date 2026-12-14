@@ -25,11 +25,19 @@ jobs:
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert scripts, "No application script found"
           Path("/tmp/site-app.js").write_text(scripts[-1])
-          for feature in ["function startMatch", "function addSighting", "function renderDossier", "function renderReplay", "function unlockClues", "function nativeSync"]:
+          for feature in ["function startMatch", "function addSighting", "function renderDossier", "function renderReplay", "function unlockClues", "function nativeSync", "window.nativeVisualDetections", "selectVisionModel", "Import vision model"]:
               assert feature in html, f"Missing feature: {feature}"
           print("Web app feature checks passed")
           PY
           node --check /tmp/site-app.js
+      - name: Check Android vision safety wiring
+        run: |
+          grep -q "ACTION_VISUAL_DETECTIONS" app/src/main/java/com/amongusdetective/android/ScreenCaptureService.java
+          grep -q "visionDetector.close()" app/src/main/java/com/amongusdetective/android/ScreenCaptureService.java
+          grep -q "REQUEST_VISION_MODEL" app/src/main/java/com/amongusdetective/android/MainActivity.java
+          grep -q "MediaProjection.Callback" app/src/main/java/com/amongusdetective/android/ScreenCaptureService.java
+          grep -q "stopScreenShare" site/index.html
+          echo "Vision lifecycle and stop-control source checks passed"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
