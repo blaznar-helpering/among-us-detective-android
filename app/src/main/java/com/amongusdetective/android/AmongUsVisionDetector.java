@@ -7,6 +7,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.tensorflow.lite.support.image.TensorImage;
 import org.tensorflow.lite.task.vision.detector.Detection;
+import org.tensorflow.lite.support.label.Category;
 import org.tensorflow.lite.task.vision.detector.ObjectDetector;
 import java.io.File;
 import java.util.List;
@@ -27,7 +28,7 @@ public final class AmongUsVisionDetector {
   JSONArray output = new JSONArray();
   for (Detection item : results) {
    if (item.getCategories() == null || item.getCategories().isEmpty()) continue;
-   Detection.Category category = item.getCategories().get(0);
+   Category category = item.getCategories().get(0);
    RectF box = item.getBoundingBox();
    output.put(new JSONObject().put("label", category.getLabel()).put("score", category.getScore())
     .put("left", box.left / bitmap.getWidth()).put("top", box.top / bitmap.getHeight())
