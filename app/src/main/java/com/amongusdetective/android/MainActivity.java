@@ -18,11 +18,18 @@ import android.webkit.WebResourceResponse;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Collections;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final String LIVE_UI_URL = "https://cdn.jsdelivr.net/gh/blaznar-helpering/among-us-detective-android@main/site/index.html";
     private static final int REQUEST_OVERLAY = 10;
     private static final int REQUEST_CAPTURE = 11;
+    private static final int REQUEST_GEMMA_MODEL = 12;
+    private final ExecutorService modelImportExecutor = Executors.newSingleThreadExecutor();
     private WebView webView;
     private final BroadcastReceiver visualScanReceiver = new BroadcastReceiver() {
         @Override public void onReceive(android.content.Context context, Intent intent) {
@@ -107,6 +114,23 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopScreenShare() {
             runOnUiThread(() -> { stopService(new Intent(MainActivity.this, ScreenCaptureService.class)); notifyPage("Screen sharing stopped."); });
         }
+        @JavascriptInterface public void selectGemmaModel() {
+            runOnUiThread(() -> {
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                picker.addCategory(Intent.CATEGORY_OPENABLE);
+                picker.setType("*/*");
+                picker.putExtra(Intent.EXTRA_TITLE, "Select Gemma 3 270M .litertlm model");
+                startActivityForResult(picker, REQUEST_GEMMA_MODEL);
+            });
+        }
+        @JavascriptInterface public void askGemma(String question) {
+            GemmaAssistant.ask(question, message -> runOnUiThread(() -> {
+                if (webView != null) {
+                    String safe = org.json.JSONObject.quote(message);
+                    webView.evaluateJavascript("window.gemmaResult && window.gemmaResult(" + safe + ")", null);
+                }
+            }));
+        }
         @JavascriptInterface public void setRoster(String rosterJson) {
             try {
                 org.json.JSONArray roster = new org.json.JSONArray(rosterJson);
@@ -132,6 +156,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         try { unregisterReceiver(visualScanReceiver); } catch (Exception ignored) {}
+        GemmaAssistant.close();
+        modelImportExecutor.shutdown();
         super.onDestroy();
     }
 
@@ -147,6 +173,30 @@ public class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(service); else startService(service);
                 notifyPage("Screen sharing started with Android permission. Stop it whenever you like.");
             } else notifyPage("Screen sharing cancelled. Nothing was captured.");
+        } else if (request == REQUEST_GEMMA_MODEL) {
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                Uri selected = data.getData();
+                notifyPage("Importing model into private app storage. This may take a little while.");
+                modelImportExecutor.execute(() -> {
+                    File target = new File(getFilesDir(), "gemma3-270m-it-q8.litertlm");
+                    try (InputStream in = getContentResolver().openInputStream(selected);
+                         FileOutputStream out = new FileOutputStream(target)) {
+                        if (in == null) throw new IllegalStateException("Could not open the selected model file.");
+                        byte[] buffer = new byte[1024 * 1024]; int read; long total = 0;
+                        while ((read = in.read(buffer)) != -1) { out.write(buffer, 0, read); total += read; }
+                        out.getFD().sync();
+                        if (total < 100_000_000L) throw new IllegalStateException("Selected file is too small to be the Gemma model.");
+                        runOnUiThread(() -> {
+                            notifyPage("Model imported. Loading Gemma on-device…");
+                            GemmaAssistant.initialize(this, target.getAbsolutePath(),
+                                message -> runOnUiThread(() -> notifyPage(message)));
+                        });
+                    } catch (Exception error) {
+                        target.delete();
+                        runOnUiThread(() -> notifyPage("Model import failed: " + error.getMessage()));
+                    }
+                });
+            } else notifyPage("Model selection cancelled.");
         }
     }
 
