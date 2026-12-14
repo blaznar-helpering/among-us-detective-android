@@ -25,7 +25,7 @@ jobs:
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert scripts, "No application script found"
           Path("/tmp/site-app.js").write_text(scripts[-1])
-          for feature in ["function startMatch", "function addSighting", "function renderDossier", "function renderReplay", "function unlockClues", "function nativeSync", "window.nativeVisualDetections", "selectVisionModel", "Import vision model"]:
+          for feature in ["function startMatch", "function addSighting", "function renderDossier", "function renderReplay", "function unlockClues", "function nativeSync", "window.nativeVisualDetections", "selectVisionModel", "Import vision model", "analyzeCurrentScreen", "nativeFrameReady", "Gemma 3n visual model"]:
               assert feature in html, f"Missing feature: {feature}"
           print("Web app feature checks passed")
           PY
@@ -37,7 +37,8 @@ jobs:
           grep -q "REQUEST_VISION_MODEL" app/src/main/java/com/amongusdetective/android/MainActivity.java
           grep -q "MediaProjection.Callback" app/src/main/java/com/amongusdetective/android/ScreenCaptureService.java
           grep -q "stopScreenShare" site/index.html
-          echo "Vision lifecycle and stop-control source checks passed"
+          grep -q "STOP OVERLAY COMPLETELY" app/src/main/java/com/amongusdetective/android/BubbleService.java
+          echo "Vision lifecycle, screen-share stop, and overlay emergency-stop source checks passed"
       - name: Check visual analysis safety wiring
         run: |
           grep -q "TextRecognition.getClient" app/src/main/java/com/amongusdetective/android/ScreenCaptureService.java
@@ -45,7 +46,13 @@ jobs:
           grep -q "MediaProjection.Callback" app/src/main/java/com/amongusdetective/android/ScreenCaptureService.java
           grep -q "stopScreenShare" site/index.html
           grep -q "ACTION_VISUAL_DETECTIONS" app/src/main/java/com/amongusdetective/android/MainActivity.java
-          echo "OCR lifecycle, projection-stop, and UI bridge checks passed"
+          grep -q "saveLatestFrame" app/src/main/java/com/amongusdetective/android/ScreenCaptureService.java
+          grep -q "ACTION_FRAME_READY" app/src/main/java/com/amongusdetective/android/ScreenCaptureService.java
+          grep -q "Content.ImageFile" app/src/main/java/com/amongusdetective/android/GemmaVisionAssistant.kt
+          grep -q "visionBackend = Backend.CPU()" app/src/main/java/com/amongusdetective/android/GemmaVisionAssistant.kt
+          grep -q "GemmaVisionAssistant.askWithImage" app/src/main/java/com/amongusdetective/android/MainActivity.java
+          grep -q "STOP OVERLAY COMPLETELY" app/src/main/java/com/amongusdetective/android/BubbleService.java
+          echo "OCR, local frame capture, multimodal image input, projection-stop, and overlay stop checks passed"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
