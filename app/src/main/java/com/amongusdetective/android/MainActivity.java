@@ -30,12 +30,19 @@ public class MainActivity extends Activity {
     private static final int REQUEST_CAPTURE = 11;
     private static final int REQUEST_GEMMA_MODEL = 12;
     private static final int REQUEST_VISION_MODEL = 13;
+    private static final int REQUEST_VISION_CHAT_MODEL = 14;
+    private volatile String latestScreenFramePath;
     private final ExecutorService modelImportExecutor = Executors.newSingleThreadExecutor();
     private WebView webView;
     private final BroadcastReceiver visualScanReceiver = new BroadcastReceiver() {
         @Override public void onReceive(android.content.Context context, Intent intent) {
             String scan = intent.getStringExtra(ScreenCaptureService.EXTRA_SCAN);
             String detections = intent.getStringExtra(ScreenCaptureService.EXTRA_DETECTIONS);
+            String framePath = intent.getStringExtra(ScreenCaptureService.EXTRA_FRAME_PATH);
+            if (framePath != null) {
+                latestScreenFramePath = framePath;
+                if (webView != null) webView.post(() -> webView.evaluateJavascript("window.nativeFrameReady && window.nativeFrameReady()", null));
+            }
             if (webView != null && scan != null) {
                 String safe = org.json.JSONObject.quote(scan);
                 webView.post(() -> webView.evaluateJavascript("window.nativeVisualScan && window.nativeVisualScan(" + safe + ")", null));
@@ -53,6 +60,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(0xFF080E17);
         IntentFilter visualFilter = new IntentFilter(ScreenCaptureService.ACTION_VISUAL_SCAN);
         visualFilter.addAction(ScreenCaptureService.ACTION_VISUAL_DETECTIONS);
+        visualFilter.addAction(ScreenCaptureService.ACTION_FRAME_READY);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(visualScanReceiver, visualFilter, RECEIVER_NOT_EXPORTED);
         else registerReceiver(visualScanReceiver, visualFilter);
         webView = new WebView(this);
@@ -155,6 +163,32 @@ public class MainActivity extends Activity {
                 }
             }));
         }
+        @JavascriptInterface public void selectVisionLanguageModel() {
+            runOnUiThread(() -> {
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                picker.addCategory(Intent.CATEGORY_OPENABLE);
+                picker.setType("*/*");
+                picker.putExtra(Intent.EXTRA_TITLE, "Select Gemma 3n multimodal .litertlm model");
+                startActivityForResult(picker, REQUEST_VISION_CHAT_MODEL);
+            });
+        }
+        @JavascriptInterface public void openVisionLanguageModelPage() {
+            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://huggingface.co/google/gemma-3n-E2B-it-litert-lm"))));
+        }
+        @JavascriptInterface public void analyzeCurrentScreen(String question) {
+            String frame = latestScreenFramePath;
+            if (frame == null || !new File(frame).isFile()) {
+                notifyPage("No screen frame yet. Start screen sharing, switch to Among Us, and wait a few seconds.");
+                return;
+            }
+            GemmaVisionAssistant.askWithImage(frame, question, message -> runOnUiThread(() -> {
+                if (webView != null) {
+                    String safe = org.json.JSONObject.quote(message);
+                    webView.evaluateJavascript("window.gemmaVisionResult && window.gemmaVisionResult(" + safe + ")", null);
+                }
+            }));
+        }
         @JavascriptInterface public void setRoster(String rosterJson) {
             try {
                 org.json.JSONArray roster = new org.json.JSONArray(rosterJson);
@@ -181,6 +215,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         try { unregisterReceiver(visualScanReceiver); } catch (Exception ignored) {}
         GemmaAssistant.close();
+        GemmaVisionAssistant.close();
         modelImportExecutor.shutdown();
         super.onDestroy();
     }
@@ -226,6 +261,40 @@ public class MainActivity extends Activity {
                     }
                 });
             } else notifyPage("Vision model selection cancelled.");
+        } else if (request == REQUEST_VISION_CHAT_MODEL) {
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                Uri selected = data.getData();
+                notifyPage("Importing the optional visual model into private app storage. This is a large download.");
+                modelImportExecutor.execute(() -> {
+                    File target = new File(getFilesDir(), "gemma-3n-E2B-it-litert-lm.litertlm");
+                    try (InputStream in = getContentResolver().openInputStream(selected);
+                         FileOutputStream out = new FileOutputStream(target)) {
+                        if (in == null) throw new IllegalStateException("Could not open the selected model file.");
+                        byte[] buffer = new byte[1024 * 1024]; int read; long total = 0;
+                        while ((read = in.read(buffer)) != -1) {
+                            total += read;
+                            if (total > 6L * 1024L * 1024L * 1024L) throw new IllegalStateException("Model exceeds the 6 GB import limit.");
+                            out.write(buffer, 0, read);
+                        }
+                        out.getFD().sync();
+                        if (total < 500_000_000L) throw new IllegalStateException("Selected file is too small to be the Gemma 3n visual model.");
+                        getSharedPreferences("detective_gemma_vision", MODE_PRIVATE).edit().putString("model_path", target.getAbsolutePath()).apply();
+                        runOnUiThread(() -> {
+                            notifyPage("Visual model imported. Loading on-device image understanding…");
+                            GemmaVisionAssistant.initialize(this, target.getAbsolutePath(),
+                                message -> runOnUiThread(() -> {
+                                    if (webView != null) {
+                                        String safe = org.json.JSONObject.quote(message);
+                                        webView.evaluateJavascript("window.gemmaVisionResult && window.gemmaVisionResult(" + safe + ")", null);
+                                    }
+                                }));
+                        });
+                    } catch (Exception error) {
+                        target.delete();
+                        runOnUiThread(() -> notifyPage("Visual model import failed: " + error.getMessage()));
+                    }
+                });
+            } else notifyPage("Visual model selection cancelled.");
         } else if (request == REQUEST_GEMMA_MODEL) {
             if (result == RESULT_OK && data != null && data.getData() != null) {
                 Uri selected = data.getData();
