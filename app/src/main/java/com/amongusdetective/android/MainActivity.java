@@ -197,7 +197,12 @@ public class MainActivity extends Activity {
                         runOnUiThread(() -> {
                             notifyPage("Model imported. Loading Gemma on-device…");
                             GemmaAssistant.initialize(this, target.getAbsolutePath(),
-                                message -> runOnUiThread(() -> notifyPage(message)));
+                                message -> runOnUiThread(() -> {
+                                    if (webView != null) {
+                                        String safe = org.json.JSONObject.quote(message);
+                                        webView.evaluateJavascript("window.gemmaResult && window.gemmaResult(" + safe + ")", null);
+                                    }
+                                }));
                         });
                     } catch (Exception error) {
                         target.delete();
