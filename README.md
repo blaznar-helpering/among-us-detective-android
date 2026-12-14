@@ -2,9 +2,9 @@
 
 A fair-play companion for recording and reviewing visible Among Us gameplay. It never reads private game memory, reveals hidden roles, or automates gameplay.
 
-[![Download latest APK](https://img.shields.io/badge/Download-Android%20APK-65d8d5?style=for-the-badge&logo=android&logoColor=07141b)](https://github.com/blaznar-helpering/among-us-detective-android/actions/runs/49140050305)
+[![Download latest APK](https://img.shields.io/badge/Download-Android%20APK-65d8d5?style=for-the-badge&logo=android&logoColor=07141b)](https://github.com/blaznar-helpering/among-us-detective-android/releases/download/latest-test-apk/app-debug.apk)
 
-**[⬇️ OPEN LATEST ANDROID TEST BUILD](https://github.com/blaznar-helpering/among-us-detective-android/actions/runs/49140050305)** · [Open PC/browser version](https://cdn.jsdelivr.net/gh/blaznar-helpering/among-us-detective-android@main/site/index.html) · [Build history](../../actions)
+**[⬇️ DOWNLOAD LATEST ANDROID APK](https://github.com/blaznar-helpering/among-us-detective-android/releases/download/latest-test-apk/app-debug.apk)** · [Open PC/browser version](https://cdn.jsdelivr.net/gh/blaznar-helpering/among-us-detective-android@main/site/index.html) · [Build history](../../actions)
 
 ## Included features
 
