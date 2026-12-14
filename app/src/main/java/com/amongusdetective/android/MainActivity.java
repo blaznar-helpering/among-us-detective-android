@@ -172,6 +172,19 @@ public class MainActivity extends Activity {
                 startActivityForResult(picker, REQUEST_VISION_CHAT_MODEL);
             });
         }
+        @JavascriptInterface public void loadSavedVisionLanguageModel() {
+            runOnUiThread(() -> {
+                String path = getSharedPreferences("detective_gemma_vision", MODE_PRIVATE).getString("model_path", null);
+                if (path == null || !new File(path).isFile()) { notifyPage("No saved Gemma 3n visual model found. Import it first."); return; }
+                notifyPage("Loading saved Gemma 3n visual model on-device…");
+                GemmaVisionAssistant.initialize(this, path, message -> runOnUiThread(() -> {
+                    if (webView != null) {
+                        String safe = org.json.JSONObject.quote(message);
+                        webView.evaluateJavascript("window.gemmaVisionResult && window.gemmaVisionResult(" + safe + ")", null);
+                    }
+                }));
+            });
+        }
         @JavascriptInterface public void openVisionLanguageModelPage() {
             runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW,
                 Uri.parse("https://huggingface.co/google/gemma-3n-E2B-it-litert-lm"))));
