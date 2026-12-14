@@ -21,9 +21,10 @@ public class ScreenCaptureService extends Service {
  public static final String EXTRA_RESULT_CODE="resultCode", EXTRA_RESULT_DATA="resultData";
  public static final String ACTION_VISUAL_SCAN="com.amongusdetective.android.VISUAL_SCAN", EXTRA_SCAN="scan";
  public static final String ACTION_VISUAL_DETECTIONS="com.amongusdetective.android.VISUAL_DETECTIONS", EXTRA_DETECTIONS="detections";
+ public static final String ACTION_FRAME_READY="com.amongusdetective.android.FRAME_READY", EXTRA_FRAME_PATH="framePath";
  private static final String CHANNEL="detective_capture";
  private MediaProjection projection; private VirtualDisplay display; private ImageReader reader;
- private HandlerThread scanThread; private Handler scanHandler; private long lastScan,lastDetection,lastObjectDetection;
+ private HandlerThread scanThread; private Handler scanHandler; private long lastScan,lastDetection,lastObjectDetection,lastFrameSave;
  private AmongUsVisionDetector visionDetector;
  private TextRecognizer textRecognizer;
  private boolean ocrBusy=false;
@@ -48,6 +49,7 @@ public class ScreenCaptureService extends Service {
    reader.setOnImageAvailableListener(source->{
     Image image=null;try{long now=System.currentTimeMillis();image=source.acquireLatestImage();if(image==null)return;
      if(now-lastScan>=1500){lastScan=now;publishPaletteScan(image);}
+     if(now-lastFrameSave>=3000){lastFrameSave=now;saveLatestFrame(image);}
      if(now-lastDetection>=1800){lastDetection=now;runVisibleLabelOCR(image);}
      if(visionDetector!=null&&now-lastObjectDetection>=2500){lastObjectDetection=now;runObjectDetection(image);}
     }catch(Exception ignored){}finally{if(image!=null)image.close();}
@@ -55,6 +57,34 @@ public class ScreenCaptureService extends Service {
    display=projection.createVirtualDisplay("Among Us Detective",m.widthPixels,m.heightPixels,m.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,null);
   }catch(Exception e){sendDetectionStatus("Screen analysis stopped: "+e.getMessage());stopSelf();}
   return START_NOT_STICKY;
+ }
+ private void saveLatestFrame(Image image){
+  Bitmap full=null,scaled=null;
+  try{
+   Image.Plane[] planes=image.getPlanes();if(planes.length==0)return;
+   ByteBuffer buffer=planes[0].getBuffer();int width=image.getWidth(),height=image.getHeight();
+   int rowStride=planes[0].getRowStride(),pixelStride=planes[0].getPixelStride();
+   int[] pixels=new int[width*height];
+   for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+    int offset=y*rowStride+x*pixelStride;
+    int red=buffer.get(offset)&255,green=buffer.get(offset+1)&255,blue=buffer.get(offset+2)&255,alpha=buffer.get(offset+3)&255;
+    pixels[y*width+x]=(alpha<<24)|(red<<16)|(green<<8)|blue;
+   }
+   full=Bitmap.createBitmap(pixels,width,height,Bitmap.Config.ARGB_8888);
+   int maxSide=768;float scale=Math.min(1f,maxSide/(float)Math.max(width,height));
+   int outW=Math.max(1,Math.round(width*scale)),outH=Math.max(1,Math.round(height*scale));
+   scaled=Bitmap.createScaledBitmap(full,outW,outH,true);
+   java.io.File target=new java.io.File(getCacheDir(),"latest-among-us-screen.jpg");
+   java.io.File temp=new java.io.File(getCacheDir(),"latest-among-us-screen.tmp");
+   try(java.io.FileOutputStream stream=new java.io.FileOutputStream(temp)){
+    scaled.compress(Bitmap.CompressFormat.JPEG,68,stream);stream.flush();stream.getFD().sync();
+   }
+   if(target.exists())target.delete();
+   if(!temp.renameTo(target))throw new java.io.IOException("Could not update the latest screen frame.");
+   Intent update=new Intent(ACTION_FRAME_READY);update.setPackage(getPackageName());
+   update.putExtra(EXTRA_FRAME_PATH,target.getAbsolutePath());sendBroadcast(update);
+  }catch(Exception ignored){}
+  finally{if(scaled!=null&&scaled!=full)scaled.recycle();if(full!=null)full.recycle();}
  }
  private void runVisibleLabelOCR(Image image){
   if(textRecognizer==null||ocrBusy)return;
