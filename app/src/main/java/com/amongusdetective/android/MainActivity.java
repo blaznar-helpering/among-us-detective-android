@@ -2,6 +2,8 @@ package com.amongusdetective.android;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
@@ -22,11 +24,23 @@ public class MainActivity extends Activity {
     private static final int REQUEST_OVERLAY = 10;
     private static final int REQUEST_CAPTURE = 11;
     private WebView webView;
+    private final BroadcastReceiver visualScanReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, Intent intent) {
+            String scan = intent.getStringExtra(ScreenCaptureService.EXTRA_SCAN);
+            if (scan != null && webView != null) {
+                String safe = org.json.JSONObject.quote(scan);
+                webView.post(() -> webView.evaluateJavascript("window.nativeVisualScan && window.nativeVisualScan(" + safe + ")", null));
+            }
+        }
+    };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(0xFF080E17);
         getWindow().setNavigationBarColor(0xFF080E17);
+        IntentFilter visualFilter = new IntentFilter(ScreenCaptureService.ACTION_VISUAL_SCAN);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(visualScanReceiver, visualFilter, RECEIVER_NOT_EXPORTED);
+        else registerReceiver(visualScanReceiver, visualFilter);
         webView = new WebView(this);
         webView.setBackgroundColor(0xFF080E17);
         webView.getSettings().setJavaScriptEnabled(true);
@@ -114,6 +128,11 @@ public class MainActivity extends Activity {
             String safe = message.replace("\\", "\\\\").replace("'", "\\'");
             webView.post(() -> webView.evaluateJavascript("window.nativeStatus && window.nativeStatus('" + safe + "')", null));
         }
+    }
+
+    @Override protected void onDestroy() {
+        try { unregisterReceiver(visualScanReceiver); } catch (Exception ignored) {}
+        super.onDestroy();
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
