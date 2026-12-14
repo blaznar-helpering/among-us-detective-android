@@ -8,6 +8,7 @@ def hasReleaseSigning = releaseStoreFile.exists() && releaseAlias && releaseStor
 
 dependencies {
     implementation 'com.google.ai.edge.litertlm:litertlm-android:0.16.1'
+    implementation 'org.tensorflow:tensorflow-lite-task-vision:0.4.4'
 }
 
 android {
