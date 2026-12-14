@@ -2,9 +2,9 @@
 
 A fair-play companion for recording and reviewing visible Among Us gameplay. It never reads private game memory, reveals hidden roles, or automates gameplay.
 
-[![Download latest APK](https://img.shields.io/badge/Download-Android%20APK-65d8d5?style=for-the-badge&logo=android&logoColor=07141b)](https://github.com/blaznar-helpering/among-us-detective-android/releases/download/latest-apk/app-release.apk)
+[![Download latest APK](https://img.shields.io/badge/Download-Android%20APK-65d8d5?style=for-the-badge&logo=android&logoColor=07141b)](https://github.com/blaznar-helpering/among-us-detective-android/actions/runs/49140050305)
 
-**[⬇️ DOWNLOAD LATEST ANDROID APK](https://github.com/blaznar-helpering/among-us-detective-android/releases/download/latest-apk/app-release.apk)** · [Open PC/browser version](https://cdn.jsdelivr.net/gh/blaznar-helpering/among-us-detective-android@main/site/index.html) · [Build history](../../actions)
+**[⬇️ OPEN LATEST ANDROID TEST BUILD](https://github.com/blaznar-helpering/among-us-detective-android/actions/runs/49140050305)** · [Open PC/browser version](https://cdn.jsdelivr.net/gh/blaznar-helpering/among-us-detective-android@main/site/index.html) · [Build history](../../actions)
 
 ## Included features
 
@@ -44,7 +44,9 @@ Signed releases are published only after the four GitHub Actions repository secr
 
 ## Install Android
 
-1. Download the APK above.
+The latest workflow currently provides a **debug/testing APK artifact**, not a signed update release. Open the build link above, scroll to **Artifacts**, and download `app-debug`. The ZIP contains the APK. Do not install it over an existing app unless you have confirmed the signing certificate matches; Android may reject it as an update. A permanent signed release will appear here only after the four signing secrets above are configured.
+
+1. Download and extract the testing APK.
 2. Open it on Android and follow the installer prompts.
 3. Allow **Display over other apps** to enable the floating detective bubble.
 4. Start a match in the app and register the lobby.
