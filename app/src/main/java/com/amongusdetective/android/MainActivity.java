@@ -29,14 +29,20 @@ public class MainActivity extends Activity {
     private static final int REQUEST_OVERLAY = 10;
     private static final int REQUEST_CAPTURE = 11;
     private static final int REQUEST_GEMMA_MODEL = 12;
+    private static final int REQUEST_VISION_MODEL = 13;
     private final ExecutorService modelImportExecutor = Executors.newSingleThreadExecutor();
     private WebView webView;
     private final BroadcastReceiver visualScanReceiver = new BroadcastReceiver() {
         @Override public void onReceive(android.content.Context context, Intent intent) {
             String scan = intent.getStringExtra(ScreenCaptureService.EXTRA_SCAN);
-            if (scan != null && webView != null) {
+            String detections = intent.getStringExtra(ScreenCaptureService.EXTRA_DETECTIONS);
+            if (webView != null && scan != null) {
                 String safe = org.json.JSONObject.quote(scan);
                 webView.post(() -> webView.evaluateJavascript("window.nativeVisualScan && window.nativeVisualScan(" + safe + ")", null));
+            }
+            if (webView != null && detections != null) {
+                String safe = org.json.JSONObject.quote(detections);
+                webView.post(() -> webView.evaluateJavascript("window.nativeVisualDetections && window.nativeVisualDetections(" + safe + ")", null));
             }
         }
     };
@@ -46,6 +52,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xFF080E17);
         getWindow().setNavigationBarColor(0xFF080E17);
         IntentFilter visualFilter = new IntentFilter(ScreenCaptureService.ACTION_VISUAL_SCAN);
+        visualFilter.addAction(ScreenCaptureService.ACTION_VISUAL_DETECTIONS);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(visualScanReceiver, visualFilter, RECEIVER_NOT_EXPORTED);
         else registerReceiver(visualScanReceiver, visualFilter);
         webView = new WebView(this);
@@ -114,6 +121,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopScreenShare() {
             runOnUiThread(() -> { stopService(new Intent(MainActivity.this, ScreenCaptureService.class)); notifyPage("Screen sharing stopped."); });
         }
+        @JavascriptInterface public void selectVisionModel() {
+            runOnUiThread(() -> {
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                picker.addCategory(Intent.CATEGORY_OPENABLE);
+                picker.setType("*/*");
+                picker.putExtra(Intent.EXTRA_TITLE, "Select compatible Among Us vision .tflite model");
+                startActivityForResult(picker, REQUEST_VISION_MODEL);
+            });
+        }
         @JavascriptInterface public void selectGemmaModel() {
             runOnUiThread(() -> {
                 Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -181,6 +197,35 @@ public class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(service); else startService(service);
                 notifyPage("Screen sharing started with Android permission. Stop it whenever you like.");
             } else notifyPage("Screen sharing cancelled. Nothing was captured.");
+        } else if (request == REQUEST_VISION_MODEL) {
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                Uri selected = data.getData();
+                String displayName = selected.getLastPathSegment() == null ? "" : selected.getLastPathSegment().toLowerCase(java.util.Locale.ROOT);
+                if (!displayName.endsWith(".tflite")) {
+                    notifyPage("Choose a .tflite object-detection model. This file was not imported.");
+                    return;
+                }
+                modelImportExecutor.execute(() -> {
+                    File target = new File(getFilesDir(), "among-us-vision-detector.tflite");
+                    try (InputStream in = getContentResolver().openInputStream(selected);
+                         FileOutputStream out = new FileOutputStream(target)) {
+                        if (in == null) throw new IllegalStateException("Could not open model file.");
+                        byte[] buffer = new byte[256 * 1024]; int read; long total = 0;
+                        while ((read = in.read(buffer)) != -1) {
+                            total += read;
+                            if (total > 150_000_000L) throw new IllegalStateException("Model exceeds the 150 MB safety limit.");
+                            out.write(buffer, 0, read);
+                        }
+                        out.getFD().sync();
+                        if (total < 1_000_000L) throw new IllegalStateException("Model file is too small or incomplete.");
+                        getSharedPreferences("detective_vision", MODE_PRIVATE).edit().putString("model_path", target.getAbsolutePath()).apply();
+                        runOnUiThread(() -> notifyPage("Vision model imported. Stop and restart screen sharing to load it. It must be trained for Among Us objects and include compatible detection metadata."));
+                    } catch (Exception error) {
+                        target.delete();
+                        runOnUiThread(() -> notifyPage("Vision model import failed: " + error.getMessage()));
+                    }
+                });
+            } else notifyPage("Vision model selection cancelled.");
         } else if (request == REQUEST_GEMMA_MODEL) {
             if (result == RESULT_OK && data != null && data.getData() != null) {
                 Uri selected = data.getData();
