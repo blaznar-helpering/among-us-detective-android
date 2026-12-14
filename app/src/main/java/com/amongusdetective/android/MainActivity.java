@@ -123,6 +123,14 @@ public class MainActivity extends Activity {
                 startActivityForResult(picker, REQUEST_GEMMA_MODEL);
             });
         }
+        @JavascriptInterface public void openGemmaModelPage() {
+            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://huggingface.co/litert-community/gemma-3-270m-it"))));
+        }
+        @JavascriptInterface public void openGemmaModelDownload() {
+            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://huggingface.co/litert-community/gemma-3-270m-it/resolve/main/gemma3-270m-it-q8.litertlm"))));
+        }
         @JavascriptInterface public void askGemma(String question) {
             GemmaAssistant.ask(question, message -> runOnUiThread(() -> {
                 if (webView != null) {
