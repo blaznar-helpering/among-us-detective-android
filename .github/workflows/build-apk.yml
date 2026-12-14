@@ -44,6 +44,21 @@ jobs:
           name: among-us-detective-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Prepare direct debug APK download
+        if: github.ref == 'refs/heads/main'
+        run: cp app/build/outputs/apk/debug/app-debug.apk app-debug.apk
+      - name: Publish direct debug APK download
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-test-apk
+          name: Latest Android testing APK
+          body: |
+            Direct-install debug APK for testing.
+            This is not the permanently signed update build. Android may require uninstalling an older differently-signed app first; back up case data before uninstalling.
+          prerelease: true
+          make_latest: false
+          files: app-debug.apk
       - name: Check signing secrets
         id: signing
         shell: bash
