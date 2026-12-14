@@ -74,13 +74,16 @@ public class ScreenCaptureService extends Service {
    int maxSide=768;float scale=Math.min(1f,maxSide/(float)Math.max(width,height));
    int outW=Math.max(1,Math.round(width*scale)),outH=Math.max(1,Math.round(height*scale));
    scaled=Bitmap.createScaledBitmap(full,outW,outH,true);
-   java.io.File target=new java.io.File(getCacheDir(),"latest-among-us-screen.jpg");
-   java.io.File temp=new java.io.File(getCacheDir(),"latest-among-us-screen.tmp");
+   long frameId=System.currentTimeMillis();
+   java.io.File target=new java.io.File(getCacheDir(),"among-us-screen-"+frameId+".jpg");
+   java.io.File temp=new java.io.File(getCacheDir(),"among-us-screen-"+frameId+".tmp");
    try(java.io.FileOutputStream stream=new java.io.FileOutputStream(temp)){
     scaled.compress(Bitmap.CompressFormat.JPEG,68,stream);stream.flush();stream.getFD().sync();
    }
    if(target.exists())target.delete();
    if(!temp.renameTo(target))throw new java.io.IOException("Could not update the latest screen frame.");
+   java.io.File[] cached=getCacheDir().listFiles((dir,name)->name.startsWith("among-us-screen-")&&name.endsWith(".jpg"));
+   if(cached!=null)for(java.io.File old:cached)if(frameId-old.lastModified()>600000L)old.delete();
    Intent update=new Intent(ACTION_FRAME_READY);update.setPackage(getPackageName());
    update.putExtra(EXTRA_FRAME_PATH,target.getAbsolutePath());sendBroadcast(update);
   }catch(Exception ignored){}
